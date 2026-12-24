@@ -23,6 +23,8 @@ export async function run(opts) {
     ...opts, model: MODEL, history: withoutImages(opts.history), baseUrl: MESSAGES, headers: headers(), label: 'OpenRouter',
   })
   try { return await call() } catch (err) {
+    // The key and the address are right; the model's host has stopped serving it.
+    if (err.status === 404) throw new Error(`The free model ${MODEL} is offline at its provider right now. Try again later, or set MODEL_PROVIDER=stub for the scripted run.`)
     // One retry only: failed requests count towards the daily limit too.
     if (err.status !== 429 && !(err.status >= 500)) throw err
     await new Promise((r) => setTimeout(r, Number(process.env.OPENROUTER_RETRY_MS ?? 8000)))

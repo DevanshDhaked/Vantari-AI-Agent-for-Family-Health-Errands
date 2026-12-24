@@ -55,7 +55,7 @@ npm run check            # self-check: R19 gate, curtain pause, fixture passthro
 | `MODEL_PROVIDER` | `openrouter`, `gemini`, `anthropic`, `opencode`, or `stub` |
 | `MODEL_NAME` | e.g. `gemini-2.5-pro`, `gemini-2.5-flash` |
 | `GEMINI_API_KEY` / `ANTHROPIC_API_KEY` | the brain |
-| `OPENROUTER_API_KEY` | OpenRouter. Always runs the free `nvidia/nemotron-3-ultra-550b-a55b:free`, for the agent and the write-up; `MODEL_NAME` is ignored so the key cannot spend credit. Free limits: 20 requests a minute, 50 a day, one per agent step. Text only: a forwarded photo or PDF is not read, and the model is told so. |
+| `OPENROUTER_API_KEY` | OpenRouter. Always runs the free `nvidia/nemotron-3-ultra-550b-a55b:free`, for the agent and the write-up; `MODEL_NAME` is ignored so the key cannot spend credit. Free limits: 20 requests a minute, and 50 a day or 1,000 once the account has bought $10 of credit; each agent step is one request. Text only: a forwarded photo or PDF is not read, and the model is told so. |
 | `GNANI_API_KEY` | real STT. Without it `gnani_stt` refuses and says so on screen |
 | `SHEETS_WEBHOOK_URL` | Apps Script web app. Empty shows "Sheets: off" |
 | `OPENCODE_API_KEY` | OpenCode **Go**, the subscription gateway. Lets `MODEL_PROVIDER=opencode` run the agent, and gives the write-up a second provider when Gemini's free tier is spent. Requests go to `/zen/go/v1/messages`, not `/zen/v1/messages` -- the latter is pay-per-token and refuses a Go key with 402 "Insufficient account funds". |

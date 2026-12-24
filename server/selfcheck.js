@@ -823,6 +823,8 @@ globalThis.fetch = async (url, init) => {
     : new Response(JSON.stringify({ content: [{ type: 'tool_use', id: 't1', name: 'log_decision', input: { a: 1 } }] }))
 }
 const orOut = await openrouter.run({ systemPrompt: 's', tools: [], model: 'some/paid-model', apiKey: 'fake', history: [{ role: 'user', text: 'see this', images: [{ mime: 'image/png', data: 'AAAA' }] }] })
+globalThis.fetch = async () => new Response('{"error":{"message":"Function not found"}}', { status: 404 })
+await assert.rejects(openrouter.run({ systemPrompt: 's', tools: [], history: [] }), /offline at its provider/)
 globalThis.fetch = realFetch
 assert.equal(sent.length, 2, 'a busy reply is retried once')
 assert.ok(sent.every((s) => s.body.model === 'nvidia/nemotron-3-ultra-550b-a55b:free' && s.url === openrouter.MESSAGES && s.auth === 'Bearer fake'))
