@@ -36,10 +36,14 @@ export function VoiceAccount({ memberId, name, language, answering = false, aske
   const [result, setResult] = useState<{ transcript: string; audio_ref: string; request_id: string | null; ms: number | null } | null>(null)
   const [err, setErr] = useState('')
   const rec = useRef<WavRecorder | null>(null)
+  const gone = useRef(false)
   const timer = useRef<ReturnType<typeof setInterval> | null>(null)
 
   const stopTimer = () => { if (timer.current) { clearInterval(timer.current); timer.current = null } }
-  useEffect(() => () => { stopTimer(); rec.current?.discard() }, [])
+  useEffect(() => {
+    gone.current = false
+    return () => { gone.current = true; stopTimer(); rec.current?.discard() }
+  }, [])
 
   // getUserMedia needs a secure context. On localhost that is satisfied; over
   // http to a LAN address it is not, and saying so beats a silent dead button.
@@ -67,6 +71,8 @@ export function VoiceAccount({ memberId, name, language, answering = false, aske
       setPhase('error')
       return
     }
+    // Closed while the browser was still asking: do not leave the mic on.
+    if (gone.current) { r.discard(); return }
     rec.current = r
     setPhase('recording')
     timer.current = setInterval(() => setSecs(r.seconds), 200)

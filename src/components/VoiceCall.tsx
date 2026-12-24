@@ -115,6 +115,7 @@ export function VoiceCall({ memberId, name, language, onReview, onClose }: {
   const [err, setErr] = useState('')
   const [progress, setProgress] = useState(0)
   const rec = useRef<WavRecorder | null>(null)
+  const gone = useRef(false)
   const level = useRef(0)
   const meter = useRef<ReturnType<typeof setInterval> | null>(null)
   const played = useRef<Set<string>>(new Set())
@@ -145,6 +146,9 @@ export function VoiceCall({ memberId, name, language, onReview, onClose }: {
   const summaryAtOpen = useRef<any>(undefined)
   if (summaryAtOpen.current === undefined) summaryAtOpen.current = summary ?? null
 
+  // Likewise a write-up that failed before this call opened is not this call's.
+  const failedAtOpen = useRef(summariseFailed)
+
   const stopMeter = () => { if (meter.current) { clearInterval(meter.current); meter.current = null } }
 
   const beginListening = async () => {
@@ -157,6 +161,8 @@ export function VoiceCall({ memberId, name, language, onReview, onClose }: {
       setPhase('error')
       return
     }
+    // Hung up while the browser was still asking: do not leave the mic on.
+    if (gone.current) { r.discard(); return }
     rec.current = r
     level.current = 0
     meter.current = setInterval(() => { level.current = r.level }, 60)
@@ -258,12 +264,16 @@ export function VoiceCall({ memberId, name, language, onReview, onClose }: {
   // The write-up could not be produced. Say so and let her add to it or leave
   // -- the alternative is a progress bar that never finishes.
   useEffect(() => {
-    if (!summariseFailed) return
+    if (!summariseFailed) { failedAtOpen.current = undefined; return }
+    if (summariseFailed === failedAtOpen.current) return
     setErr('I could not finish writing this up. Everything you said is saved.')
     setPhase('ended')
   }, [summariseFailed])
 
-  useEffect(() => () => { stopMeter(); rec.current?.discard(); audio.current?.pause() }, [])
+  useEffect(() => {
+    gone.current = false
+    return () => { gone.current = true; stopMeter(); rec.current?.discard(); audio.current?.pause() }
+  }, [])
 
   const hangUp = () => {
     stopMeter(); rec.current?.discard(); audio.current?.pause()
