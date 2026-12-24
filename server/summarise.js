@@ -18,6 +18,7 @@
  */
 
 import * as opencode from './providers/opencode.js'
+import * as openrouter from './providers/openrouter.js'
 
 const BASE = 'https://generativelanguage.googleapis.com/v1beta/models'
 
@@ -58,27 +59,26 @@ function lower(node) {
 }
 
 /**
- * The same write-up through OpenCode Go, whose /messages endpoint is
- * Anthropic-shaped. Structured output comes from forcing a single tool call
+ * The same write-up through OpenCode Go or OpenRouter, whose /messages
+ * endpoints are both Anthropic-shaped. Structured output comes from forcing a single tool call
  * whose input schema is the shape we want, which is the reliable way to get
  * JSON out of a model -- asking for "JSON only" in prose is not.
  *
- * The URL and the two required headers come from providers/opencode.js; see
- * there for why this is /zen/go/v1 and not /zen/v1.
+ * The URLs, headers and the fixed free model live in providers/opencode.js and
+ * providers/openrouter.js.
  */
-async function viaZen({ prompt, model }) {
+async function viaMessages({ prompt, model, url, headers, label }) {
   const started = Date.now()
-  const res = await fetch(opencode.baseUrl(), {
+  const res = await fetch(url, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'x-api-key': process.env.OPENCODE_API_KEY,
       'anthropic-version': '2023-06-01',
-      ...opencode.headers(),
+      ...headers,
     },
     body: JSON.stringify({
       model,
-      max_tokens: 2048,
+      max_tokens: 4096,
       temperature: 0.2,
       system: RULES,
       messages: [{ role: 'user', content: prompt }],
@@ -88,10 +88,10 @@ async function viaZen({ prompt, model }) {
   })
   const json = await res.json()
   if (!res.ok) {
-    return { ok: false, status: res.status, ms: Date.now() - started, reason: json?.error?.message || `OpenCode Go returned ${res.status}` }
+    return { ok: false, status: res.status, ms: Date.now() - started, reason: json?.error?.message || `${label} returned ${res.status}` }
   }
   const call = (json.content || []).find((c) => c.type === 'tool_use')
-  if (!call?.input) return { ok: false, ms: Date.now() - started, reason: 'OpenCode Go returned no write-up.' }
+  if (!call?.input) return { ok: false, ms: Date.now() - started, reason: `${label} returned no write-up.` }
   return { ok: true, ms: Date.now() - started, model, out: call.input }
 }
 
@@ -183,22 +183,27 @@ export async function summarise({ about, language, turns }) {
   const chain = []
   if (pinned === 'gemini') chain.push('gemini')
   else if (pinned === 'opencode' || pinned === 'zen') chain.push('opencode')
+  else if (pinned === 'openrouter') chain.push('openrouter')
   else {
     if (process.env.GEMINI_API_KEY) chain.push('gemini')
     if (process.env.OPENCODE_API_KEY) chain.push('opencode')
+    if (process.env.OPENROUTER_API_KEY) chain.push('openrouter')
   }
   if (chain.length === 0) {
-    return { ok: false, reason: 'No GEMINI_API_KEY and no OPENCODE_API_KEY, so there is nothing to summarise with.' }
+    return { ok: false, reason: 'No GEMINI_API_KEY, OPENCODE_API_KEY or OPENROUTER_API_KEY, so there is nothing to summarise with.' }
   }
 
   const tried = []
   for (const via of chain) {
     if (via === 'gemini' && !process.env.GEMINI_API_KEY) continue
     if (via === 'opencode' && !process.env.OPENCODE_API_KEY) continue
+    if (via === 'openrouter' && !process.env.OPENROUTER_API_KEY) continue
 
     const got = await (via === 'gemini'
       ? viaGemini({ prompt, model: process.env.SUMMARY_MODEL || 'gemini-3.8-flash' })
-      : viaZen({ prompt, model: process.env.SUMMARY_MODEL_ZEN || 'minimax-m3' })
+      : via === 'openrouter'
+        ? viaMessages({ prompt, model: openrouter.MODEL, url: openrouter.MESSAGES, headers: openrouter.headers(), label: 'OpenRouter' })
+        : viaMessages({ prompt, model: process.env.SUMMARY_MODEL_ZEN || 'minimax-m3', url: opencode.baseUrl(), headers: { 'x-api-key': process.env.OPENCODE_API_KEY, ...opencode.headers() }, label: 'OpenCode Go' })
     ).catch((err) => ({ ok: false, reason: err.message })) // a network fault is a reason to try the other one
 
     if (!got.ok) { tried.push(`${via}: ${got.reason}`); continue }

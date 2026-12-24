@@ -808,5 +808,27 @@ assert.equal(session.messages.patient.length, 0, 'the abandoned step sent nothin
 assert.equal(session.history.length, 0, 'and left nothing in its history')
 console.log('ok  a reset mid-call left nothing of the old take behind')
 
+// OpenRouter: only ever the free model, whatever MODEL_NAME says, and an image
+// it cannot read is declared rather than dropped. fetch is faked: no key, no call.
+const openrouter = await import('./providers/openrouter.js')
+const realFetch = globalThis.fetch
+const sent = []
+process.env.MODEL_NAME = 'some/paid-model'
+process.env.OPENROUTER_API_KEY = 'fake'
+process.env.OPENROUTER_RETRY_MS = '0'
+globalThis.fetch = async (url, init) => {
+  sent.push({ url, auth: init.headers.authorization, body: JSON.parse(init.body) })
+  return sent.length === 1
+    ? new Response('{"error":{"message":"busy"}}', { status: 429 })
+    : new Response(JSON.stringify({ content: [{ type: 'tool_use', id: 't1', name: 'log_decision', input: { a: 1 } }] }))
+}
+const orOut = await openrouter.run({ systemPrompt: 's', tools: [], model: 'some/paid-model', apiKey: 'fake', history: [{ role: 'user', text: 'see this', images: [{ mime: 'image/png', data: 'AAAA' }] }] })
+globalThis.fetch = realFetch
+assert.equal(sent.length, 2, 'a busy reply is retried once')
+assert.ok(sent.every((s) => s.body.model === 'nvidia/nemotron-3-ultra-550b-a55b:free' && s.url === openrouter.MESSAGES && s.auth === 'Bearer fake'))
+assert.ok(!JSON.stringify(sent[1].body).includes('AAAA') && JSON.stringify(sent[1].body).includes('could not be shown'))
+assert.deepEqual(orOut.toolCalls, [{ id: 't1', name: 'log_decision', args: { a: 1 } }])
+console.log('ok  OpenRouter is held to the free model, retries once, and says when an image was left out')
+
 console.log('\nall checks passed')
 process.exit(0)

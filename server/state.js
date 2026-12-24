@@ -1,3 +1,4 @@
+import { MODEL as OPENROUTER_MODEL } from './providers/openrouter.js'
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 
 const onboarding = JSON.parse(readFileSync('config/onboarding.json', 'utf8'))
@@ -23,6 +24,7 @@ function modelLabel() {
   const which = (process.env.MODEL_PROVIDER || 'gemini').toLowerCase()
   if (which === 'stub') return 'stub (scripted, not a real model)'
   if (which === 'opencode' || which === 'go' || which === 'zen') return `opencode-go / ${process.env.ZEN_MODEL || 'minimax-m3'}`
+  if (which === 'openrouter') return `openrouter / ${OPENROUTER_MODEL}`
   if (which === 'anthropic') return `anthropic / ${process.env.MODEL_NAME || 'claude-sonnet-5'}`
   return `gemini / ${process.env.MODEL_NAME || 'gemini-3.1-pro-preview'}`
 }

@@ -52,14 +52,15 @@ npm run check            # self-check: R19 gate, curtain pause, fixture passthro
 
 | Var | What it does |
 |---|---|
-| `MODEL_PROVIDER` | `gemini`, `anthropic`, `opencode`, or `stub` |
+| `MODEL_PROVIDER` | `openrouter`, `gemini`, `anthropic`, `opencode`, or `stub` |
 | `MODEL_NAME` | e.g. `gemini-2.5-pro`, `gemini-2.5-flash` |
 | `GEMINI_API_KEY` / `ANTHROPIC_API_KEY` | the brain |
+| `OPENROUTER_API_KEY` | OpenRouter. Always runs the free `nvidia/nemotron-3-ultra-550b-a55b:free`, for the agent and the write-up; `MODEL_NAME` is ignored so the key cannot spend credit. Free limits: 20 requests a minute, 50 a day, one per agent step. Text only: a forwarded photo or PDF is not read, and the model is told so. |
 | `GNANI_API_KEY` | real STT. Without it `gnani_stt` refuses and says so on screen |
 | `SHEETS_WEBHOOK_URL` | Apps Script web app. Empty shows "Sheets: off" |
 | `OPENCODE_API_KEY` | OpenCode **Go**, the subscription gateway. Lets `MODEL_PROVIDER=opencode` run the agent, and gives the write-up a second provider when Gemini's free tier is spent. Requests go to `/zen/go/v1/messages`, not `/zen/v1/messages` -- the latter is pay-per-token and refuses a Go key with 402 "Insufficient account funds". |
 | `ZEN_MODEL` | Which Go model runs the agent. Default `minimax-m3`. Must be one that speaks `/messages`: Go serves forty-odd models and some refuse with "Model does not support this protocol" (`glm-5.3-flash` is one). `minimax-m3`, `kimi-k3` and `qwen3.8-flash` are confirmed to answer and to return tool calls. There are no Claude models on Go. |
-| `SUMMARY_PROVIDER` | Pin the write-up to `gemini` or `opencode`. Left unset, whichever keys exist are tried in that order and the result says which one wrote it. |
+| `SUMMARY_PROVIDER` | Pin the write-up to `gemini`, `opencode` or `openrouter`. Left unset, whichever keys exist are tried in that order and the result says which one wrote it. |
 | `OPENCODE_BASE_URL` | Override the Go endpoint, for pinning a different gateway. Rarely wanted. |
 | `CURTAIN_AUTO` | Answers the rail calls from `fixtures/<rail>/<tool>.json` instead of parking them on the curtain for a teammate. `1` lets a tap on "refill" or on a due test run end to end with nobody on the console. Leave it unset for a take: the curtain has no timeout and no default on purpose, because a call stalling on camera is better than the agent treating an invented reply as real. |
 | `PORT` | Port the backend listens on. Default `8787`. `npm run dev` proxies to the same one. |

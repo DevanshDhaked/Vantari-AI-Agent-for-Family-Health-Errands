@@ -19,6 +19,7 @@ import * as geminiProvider from './providers/gemini.js'
 import * as anthropicProvider from './providers/anthropic.js'
 import * as stubProvider from './providers/stub.js'
 import * as opencode from './providers/opencode.js'
+import * as openrouter from './providers/openrouter.js'
 
 const MAX_STEPS = 30
 
@@ -29,6 +30,9 @@ function provider() {
   }
   if (which === 'anthropic') {
     return { run: anthropicProvider.run, model: process.env.MODEL_NAME || 'claude-sonnet-5', apiKey: process.env.ANTHROPIC_API_KEY }
+  }
+  if (which === 'openrouter') {
+    return { run: openrouter.run, model: openrouter.MODEL, apiKey: process.env.OPENROUTER_API_KEY }
   }
   // OpenCode Go: a subscription gateway whose /messages endpoint is
   // Anthropic-shaped, so it reuses that provider with a different URL, key and

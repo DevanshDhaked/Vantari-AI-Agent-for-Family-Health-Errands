@@ -69,7 +69,7 @@ export async function run({ systemPrompt, history, tools, model, apiKey, baseUrl
     }),
   })
   const json = await res.json()
-  if (!res.ok) throw new Error(`${label || 'Anthropic'} ${res.status}: ${JSON.stringify(json).slice(0, 600)}`)
+  if (!res.ok) throw Object.assign(new Error(`${label || 'Anthropic'} ${res.status}: ${JSON.stringify(json).slice(0, 600)}`), { status: res.status })
 
   const content = json.content || []
   const text = content.filter((c) => c.type === 'text').map((c) => c.text).join('')
