@@ -19,13 +19,22 @@ npm run server           # :8787  backend, agent loop, SSE
 npm run dev              # :5173  UI
 ```
 
-Two screens, one session, kept in step over SSE:
+No key? This plays the scripted run end to end, with the partner calls answered
+from `fixtures/`:
+
+```bash
+MODEL_PROVIDER=stub CURTAIN_AUTO=1 npm run server
+```
+
+Several screens, one session, kept in step over SSE:
 
 | URL | What it is |
 |---|---|
 | <http://localhost:5173/stage> | **Stage**, the home page (`/` redirects here). The recording surface: console plus phone simulators, or three phones. |
 | <http://localhost:5173/console> | **Operator console** on its own. Curtain, agent timeline, phone frames, decision log. |
-| <http://localhost:5173/phone/rp> | **One member's phone**, at a 390x844 device frame. Accepts the onboarding id (`rp`) or a slug of the name (`demo-rp`). |
+| <http://localhost:5173/phone/rp> | **One member's phone**, at a 390x844 device frame. Accepts the onboarding id (`rp`) or a slug of the name (`arun`). |
+| <http://localhost:5173/phone/chemist> | **The chemist's counter.** Rings when the agent calls a chemist; a teammate answers. |
+| <http://localhost:5173/clinic> | **The clinic desk.** Rings on any call the agent places; a teammate answers. |
 
 Everything reads one shared SSE session, so the console and every phone move in
 the same instant. Taps on a phone go back to the agent and show up in the
@@ -53,6 +62,7 @@ npm run check            # self-check: R19 gate, curtain pause, fixture passthro
 | `SUMMARY_PROVIDER` | Pin the write-up to `gemini` or `opencode`. Left unset, whichever keys exist are tried in that order and the result says which one wrote it. |
 | `OPENCODE_BASE_URL` | Override the Go endpoint, for pinning a different gateway. Rarely wanted. |
 | `CURTAIN_AUTO` | Answers the rail calls from `fixtures/<rail>/<tool>.json` instead of parking them on the curtain for a teammate. `1` lets a tap on "refill" or on a due test run end to end with nobody on the console. Leave it unset for a take: the curtain has no timeout and no default on purpose, because a call stalling on camera is better than the agent treating an invented reply as real. |
+| `PORT` | Port the backend listens on. Default `8787`. `npm run dev` proxies to the same one. |
 | `HOST` | Interface the backend binds to. Default `127.0.0.1`, so nothing else on the network can reach the unauthenticated API. `npm run dev:lan` still works from a phone browser because Vite proxies to loopback. Set `0.0.0.0` only for the native iOS build, which calls the laptop's LAN IP directly. |
 | `APP_PASSWORD` | Shared password gate (HTTP Basic, any username). Unset locally; required on any public deploy. `/api/ping` stays open for health checks. |
 | `STUB_THINK_MS` | How long each scripted step pauses so the work is visible. Default 2400 (jittered). `0` turns it off, which is what `npm run check` does. Ignored unless `MODEL_PROVIDER=stub` — a real model takes its own time. |
@@ -175,7 +185,7 @@ number appears anywhere.
 
 ## The member app
 
-`#/app` is the product itself, not a preview of it. It reads the same session,
+`/phone/<member>` is the product itself, not a preview of it. It reads the same session,
 so anything the agent does shows up here as it happens, and anything done here
 goes back into the agent loop.
 
@@ -240,17 +250,22 @@ WCAG AA.
 
 ## How a take runs
 
-1. A teammate feeds a **real** input from the curtain: a voice note, an SOS (if enabled), a
-   message, or the clock reaching one of the agent's own dates. Every input
+1. A **real** input arrives from a phone: a message, a spoken account, a tap on a
+   medicine or a due test, a forwarded record, or an SOS (if enabled). Every input
    carries a visible source label.
 2. The model decides. Tool calls route by run mode:
    - **LIVE** — the app executes it (`log_decision`, `set_stage`,
      `send_message`, `wallet_ledger_append`, Sheets)
    - **CURTAIN · RUN** — the app really calls Gnani, shows the raw response
-     read-only, a teammate clicks Send. No editor on this path.
-   - **CURTAIN · DOCS** — paused; a teammate picks a documented fixture variant, sent exactly as written (no editor)
-   - **CURTAIN · PERSON** — paused; a teammate picks the call outcome and types only who answered and what they said, in character
+     read-only and waits for it to be sent on. No editor on this path.
+   - **CURTAIN · DOCS** — paused until a documented fixture variant is sent, exactly as written
+   - **CURTAIN · PERSON** — paused; a teammate answers at `/clinic` or `/phone/chemist`, picking the outcome and typing only who answered and what they said, in character
    - **IMAGINED** — same as DOCS, drawn with a dashed border. Exactly three.
+
+   Only phone calls have a screen to answer them on. The other held calls
+   (payments, delivery, cab) are answered by `CURTAIN_AUTO=1`, or by hand with
+   `POST /api/curtain/<id>` and a body of `{"response": …}`; the ids are at
+   `GET /api/curtain`.
 3. Approve / Hold / Yes / No in a phone frame are real replies into the loop,
    logged as human checkpoints.
 4. The decision log drawer is the submission's Part 1 table, produced by the run
@@ -291,7 +306,9 @@ config/     onboarding.json (all tunables), system-prompt.md (R1..R24), stub-scr
 fixtures/   <rail>/<tool>.json, each with _source and _confirmed provenance
 src/        Vite + React + TS + Tailwind
               App.tsx        operator console, three panes
-              ProductApp.tsx product view (#/app)
+              StageView.tsx  the recording surface
+              PhoneApp.tsx   the member app (/phone/<member>)
+              ClinicScreen.tsx  the clinic desk (/clinic)
 docs/       design-brief.md, plan.md, screenshots
 data/       session.json snapshot, so a crash does not lose a take
 ```

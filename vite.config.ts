@@ -1,4 +1,4 @@
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { fileURLToPath } from 'node:url'
 
@@ -24,7 +24,10 @@ function stripCrossorigin(): Plugin {
   }
 }
 
-export default defineConfig({
+export default defineConfig(({ mode }) => {
+  // The backend's own PORT, from the shell or .env, so changing it moves both.
+  const backend = `http://127.0.0.1:${loadEnv(mode, process.cwd(), 'PORT').PORT || 8787}`
+  return {
   plugins: process.env.CAP_NATIVE === '1' ? [stripCrossorigin()] : [],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   server: {
@@ -33,8 +36,9 @@ export default defineConfig({
     // The /api and /events proxies run on this machine, so the phone needs no
     // extra config and there is no CORS to arrange.
     proxy: {
-      '/api': 'http://localhost:8787',
-      '/events': { target: 'http://localhost:8787', ws: false },
+      '/api': backend,
+      '/events': { target: backend, ws: false },
     },
   },
+  }
 })
