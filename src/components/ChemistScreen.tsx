@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react'
 import type { PendingCall } from '../lib/types'
 import { sendCurtain } from '../lib/api'
-import { PaneHeader } from './ui'
 import { cn } from '../lib/utils'
 import {
   Phone,
@@ -44,49 +43,6 @@ function parseCallDetails(request: any) {
   const forPerson = forMatch ? forMatch[1] : ''
 
   return { to, medicine, quantity, forPerson, purpose, say }
-}
-
-export function ChemistScreen({
-  pending,
-  onboarding,
-}: {
-  pending: PendingCall[]
-  onboarding: any
-}) {
-  const chemists: ChemistInfo[] = (onboarding?.providers?.chemists || []).map(
-    (c: any) => ({ name: c.name, phone: c.phone })
-  )
-
-  const chemistCalls = pending.filter((c) => isChemistCall(c, chemists))
-  const activeCall = chemistCalls[0] || null
-
-  return (
-    <aside className="flex h-full w-[340px] shrink-0 flex-col border-l border-line bg-surface">
-      <PaneHeader
-        title="Chemist"
-        icon={
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-ok-bg text-ok">
-            <Store className="h-4 w-4" aria-hidden />
-          </span>
-        }
-        right={
-          <span className="text-meta text-muted">
-            {activeCall ? 'incoming call' : 'on standby'}
-          </span>
-        }
-      />
-
-      <div className="flex flex-1 items-center justify-center p-4">
-        <div className="phone mx-auto h-[580px] w-[300px] overflow-hidden">
-          {activeCall ? (
-            <IncomingCall call={activeCall} chemists={chemists} />
-          ) : (
-            <IdleScreen chemists={chemists} />
-          )}
-        </div>
-      </div>
-    </aside>
-  )
 }
 
 /** Embeddable content for the Phones pane chemist tab. No wrapper. */
@@ -217,23 +173,14 @@ function IncomingCall({
     })
   }
 
-  const handleCustom = () => {
-    if (!customSaid.trim()) return
-    sendResponse('custom_response', {
-      outcome: 'ANSWERED',
-      who: 'chemist',
-      said: customSaid,
-    })
-  }
-
   if (phase === 'ringing') {
     return (
       <div className="flex h-full flex-col bg-gradient-to-b from-emerald-900 via-emerald-800 to-emerald-950 text-white">
         <div className="flex flex-1 flex-col items-center justify-center px-6">
           <RingingAnimation />
-          <p className="mt-2 text-sm text-emerald-200/70">Incoming call</p>
+          <p className="mt-2 text-sm text-emerald-200">Incoming call</p>
           <h3 className="mt-1 text-xl font-bold">Vantari AI Agent</h3>
-          <p className="mt-1 text-sm text-emerald-200/60">
+          <p className="mt-1 text-sm text-emerald-200">
             via {matchedChemist?.name || details.to}
           </p>
 
@@ -244,7 +191,7 @@ function IncomingCall({
               </div>
               <div className="mt-1 text-base font-semibold">{details.medicine}</div>
               {details.quantity && (
-                <div className="text-sm text-emerald-200/70">
+                <div className="text-sm text-emerald-200">
                   {details.quantity}
                   {details.forPerson && ` for ${details.forPerson}`}
                 </div>
@@ -256,12 +203,15 @@ function IncomingCall({
         <div className="flex items-center justify-center gap-8 pb-10">
           <button
             onClick={handleNoAnswer}
+            disabled={sending}
+            aria-label="Do not answer"
             className="flex h-16 w-16 items-center justify-center rounded-full bg-red-500 shadow-lg transition-transform hover:scale-105 active:scale-95"
           >
             <PhoneOff className="h-7 w-7" />
           </button>
           <button
             onClick={answer}
+            aria-label="Answer the call"
             className="flex h-16 w-16 items-center justify-center rounded-full bg-green-500 shadow-lg transition-transform hover:scale-105 active:scale-95"
           >
             <Phone className="h-7 w-7" />
@@ -326,7 +276,7 @@ function IncomingCall({
                 type="number"
                 value={price}
                 onChange={(e) => setPrice(e.target.value)}
-                placeholder="Price (Rs)"
+                placeholder="Price (Rs)" aria-label="Price in rupees"
                 className="w-28 rounded border border-line px-2 py-1.5 text-meta"
               />
               <button
@@ -365,7 +315,7 @@ function IncomingCall({
             <textarea
               value={customSaid}
               onChange={(e) => setCustomSaid(e.target.value)}
-              placeholder="What you say as the chemist…"
+              placeholder="What you say as the chemist…" aria-label="What you say as the chemist"
               rows={2}
               className="mt-2 w-full rounded border border-line px-2 py-1.5 text-meta"
             />
@@ -380,13 +330,9 @@ function IncomingCall({
 
           {/* Custom response */}
           {!customSaid && (
-            <button
-              disabled={sending}
-              onClick={handleCustom}
-              className="w-full rounded-lg border border-line bg-white p-3 text-left text-meta text-muted hover:bg-surface"
-            >
+            <p className="p-3 text-meta text-muted">
               Or type a custom response above and press "Send substitute offer"
-            </button>
+            </p>
           )}
         </div>
       </div>

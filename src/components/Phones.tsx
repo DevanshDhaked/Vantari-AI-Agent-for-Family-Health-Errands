@@ -46,7 +46,7 @@ export function Phones({ messages, wallet, settings, names, awaiting, pending, o
               className={`flex items-center gap-1 rounded-t border-x border-t px-3 py-1.5 text-meta ${on ? 'border-line bg-white font-semibold text-ink' : 'border-transparent text-muted hover:text-ink'} ${nudge ? 'ring-2 ring-human' : ''}`}
             >
               {b.id === 'chemist' && <Store className="h-3.5 w-3.5" aria-hidden />}
-              {b.label}{n > 0 && <span className="ml-1 opacity-60">{n}</span>}
+              {b.label}{n > 0 && <span className="ml-1">{n}</span>}
             </button>
           )
         })}
@@ -87,7 +87,7 @@ function Bubble({ m }: { m: Message }) {
       >
         <div className="text-meta text-muted">
           {fromAgent ? 'Agent' : m.from} · {new Date(m.at).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' })}
-          {m.language && <span className="ml-1 opacity-70">{m.language}</span>}
+          {m.language && <span className="ml-1">{m.language}</span>}
         </div>
         {m.text && <div className="mt-0.5 whitespace-pre-wrap">{m.text}</div>}
         {m.action && <div className="mt-0.5 italic text-muted">pressed {m.action}</div>}

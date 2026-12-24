@@ -107,6 +107,6 @@ h1, h2, .font-display { font-family: 'Plus Jakarta Sans', Inter, system-ui, sans
 
 /* Respect the system setting: no looping shimmer, no slides. */
 @media (prefers-reduced-motion: reduce) {
-  .shimmer, .fadein, .slide-in, .sheet-up { animation: none !important; }
+  .shimmer, .fadein, .slide-in, .sheet-up, .animate-ping, .animate-pulse, .animate-bounce { animation: none !important; }
   * { scroll-behavior: auto !important; }
 }

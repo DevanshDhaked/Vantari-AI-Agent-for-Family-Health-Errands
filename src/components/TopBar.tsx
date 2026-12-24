@@ -66,7 +66,7 @@ export function TopBar({ model, stage, clock, wallet, rails, present, onPresent,
               )}
               title={alongside ? 'Checking in runs alongside stages 3 to 9' : undefined}
             >
-              <span className="opacity-60">{i}</span>
+              <span>{i}</span>
               {name}
             </div>
           )

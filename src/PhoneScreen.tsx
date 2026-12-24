@@ -23,9 +23,15 @@ export function PhoneScreen({ memberId, scale = 1, label }: { memberId: string; 
       title: m.to === 'family_group' ? 'AI agent in the family group' : 'Your AI agent',
       body: m.text || 'New message',
     })
+  }, [s.lastMessage, memberId, isChemist])
+
+  // Its own effect: a later message that is not for this phone must not cancel
+  // the timer and leave the banner mounted, which hides the next identical one.
+  useEffect(() => {
+    if (!notification) return
     const t = setTimeout(() => setNotification(null), 4200)
     return () => clearTimeout(t)
-  }, [s.lastMessage, memberId, isChemist])
+  }, [notification])
 
   const chemistHasCall = isChemist && s.pending?.some((c: any) => c.tool === 'place_call')
 

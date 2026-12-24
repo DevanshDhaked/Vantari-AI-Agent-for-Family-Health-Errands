@@ -49,7 +49,7 @@ export default function ClinicScreen() {
         </span>
       </header>
 
-      <div className="scroll flex flex-1 items-center justify-center overflow-y-auto p-5">
+      <div className="scroll flex flex-1 [align-items:safe_center] justify-center overflow-y-auto p-5">
         {!call ? <Idle /> : ringing ? (
           <Ringing call={call} onAnswer={() => setAnswered(call.id)} />
         ) : (
@@ -67,7 +67,7 @@ function Idle() {
         <PhoneCall className="h-8 w-8 text-white/30" aria-hidden />
       </div>
       <p className="mt-4 text-body text-white/60">No incoming call.</p>
-      <p className="mt-1 text-meta text-white/40">
+      <p className="mt-1 text-meta text-white/60">
         This screen rings when the agent calls a clinic, a chemist or a lab.
       </p>
     </div>
@@ -86,7 +86,7 @@ function Ringing({ call, onAnswer }: { call: PendingCall; onAnswer: () => void }
       <div className="mt-5 text-meta uppercase tracking-wide text-white/60">Incoming call</div>
       <div className="mt-1 font-display text-pane font-bold">Vantari · AI agent</div>
       <div className="mt-1 text-body text-white/70">calling {String(call.request?.to ?? 'this desk')}</div>
-      <div className="mt-0.5 font-mono text-meta text-white/50">{String(call.request?.phone ?? '')}</div>
+      <div className="mt-0.5 font-mono text-meta text-white/60">{String(call.request?.phone ?? '')}</div>
 
       <button
         onClick={onAnswer}
@@ -137,7 +137,7 @@ function SpokenLine({ call }: { call: PendingCall }) {
     <div className="rounded-2xl bg-[#7C3AED]/20 p-3 ring-1 ring-[#C4B5FD]/30">
       <div className="flex items-center gap-1.5 text-meta font-bold text-[#DDD6FE]">
         <Sparkles className="h-3.5 w-3.5" aria-hidden /> Vantari · AI agent
-        {meta?.voice && <span className="ml-auto font-normal text-white/50">Gnani · {meta.voice}{meta.ms ? ` · ${meta.ms} ms` : ''}</span>}
+        {meta?.voice && <span className="ml-auto font-normal text-white/60">Gnani · {meta.voice}{meta.ms ? ` · ${meta.ms} ms` : ''}</span>}
       </div>
       <p className="mt-1 text-body">{said}</p>
       <button
@@ -183,7 +183,7 @@ function OnCall({ call }: { call: PendingCall }) {
       </div>
 
       {call.request?.purpose && (
-        <div className="text-meta text-white/50">Why it is calling: {String(call.request.purpose)}</div>
+        <div className="text-meta text-white/60">Why it is calling: {String(call.request.purpose)}</div>
       )}
 
       <SpokenLine call={call} />
@@ -223,7 +223,7 @@ function OnCall({ call }: { call: PendingCall }) {
         >
           {sent ? 'Sent' : speaks && !said.trim() ? 'Type what you say first' : 'Say it back to the agent'}
         </button>
-        <p className="mt-1.5 text-[12px] text-white/40">
+        <p className="mt-1.5 text-[12px] text-white/60">
           Goes back as the call's result. The agent is not told which screen answered.
         </p>
       </div>

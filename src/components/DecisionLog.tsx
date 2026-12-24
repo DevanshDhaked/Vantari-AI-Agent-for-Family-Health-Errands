@@ -46,6 +46,7 @@ function DecisionRow({ d, index }: { d: Decision; index: number }) {
     <div className={cn('border-b border-line last:border-b-0', open && 'bg-surface/50')}>
       <button
         onClick={() => setOpen(!open)}
+        aria-expanded={open}
         className="flex w-full items-start gap-2.5 px-3 py-2.5 text-left hover:bg-surface/80 transition-colors"
       >
         <span className="flex h-5 w-5 shrink-0 items-center justify-center pt-0.5 text-muted">
@@ -160,7 +161,7 @@ const csv = (rows: Decision[]) =>
   [COLS.map(([, l]) => esc(l)).join(','), ...rows.map((r) => COLS.map(([k]) => esc(String(r[k] ?? ''))).join(','))].join('\n')
 const md = (rows: Decision[]) =>
   [`| ${COLS.map(([, l]) => l).join(' | ')} |`, `|${COLS.map(() => '---').join('|')}|`,
-   ...rows.map((r) => `| ${COLS.map(([k]) => String(r[k] ?? '').replace(/\|/g, '\\|')).join(' | ')} |`)].join('\n')
+   ...rows.map((r) => `| ${COLS.map(([k]) => String(r[k] ?? '').replace(/\|/g, '\\|').replace(/\s*\n\s*/g, ' ')).join(' | ')} |`)].join('\n')
 
 function download(text: string, name: string) {
   const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' }))

@@ -5,6 +5,7 @@ import StageView from './StageView'
 import ClinicScreen from './ClinicScreen'
 import PhoneApp from './PhoneApp'
 import { PhoneScreen } from './PhoneScreen'
+import { ChemistContent } from './components/ChemistScreen'
 import { SessionProvider, useSession } from './lib/session'
 import { usePath, findMember, navigate } from './lib/router'
 import { useBareDevice } from './lib/device'
@@ -20,6 +21,7 @@ function PhoneRoute({ key_ }: { key_: string }) {
   if (!s.onboarding) return <Centered>Loading…</Centered>
 
   if (key_.toLowerCase() === 'chemist') {
+    if (bare) return <div className="bare-device bg-white"><ChemistContent pending={s.pending} onboarding={s.onboarding} /></div>
     return (
       <div className="flex min-h-screen items-center justify-center bg-surface p-6">
         <PhoneScreen memberId="chemist" />
@@ -61,7 +63,8 @@ function PhonePicker() {
   if (!s.onboarding) return <Centered>Loading…</Centered>
 
   return (
-    <div className="bare-device mx-auto flex max-w-md flex-col bg-white px-5 py-8">
+    <div className="bare-device mx-auto max-w-md bg-white">
+    <div className="scroll flex h-full flex-col overflow-y-auto px-5 py-8">
       <h1 className="text-app text-stage">Family Health</h1>
       <p className="mt-1 text-body text-muted">Who is using this phone?</p>
       <div className="mt-5 space-y-2">
@@ -84,7 +87,7 @@ function PhonePicker() {
           onClick={() => navigate('/phone/chemist')}
           className="flex w-full items-center gap-3 rounded-2xl border border-dashed border-line px-4 py-3 text-left active:bg-surface"
         >
-          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-ok/10 text-ok text-lg">Rx</span>
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ok-bg text-ok text-lg">Rx</span>
           <span className="min-w-0">
             <span className="block truncate text-body font-semibold">Chemist</span>
             <span className="block text-meta text-muted">Wizard-of-Oz: play the chemist receiving calls</span>
@@ -92,6 +95,7 @@ function PhonePicker() {
         </button>
       </div>
       <a href="/stage" className="mt-auto pt-6 text-center text-meta text-muted underline">Operator stage</a>
+    </div>
     </div>
   )
 }
@@ -102,13 +106,16 @@ const Centered = ({ children }: { children: React.ReactNode }) => (
   </div>
 )
 
+/** A mistyped % in the address is a name nobody has, not a blank page. */
+const decoded = (s: string) => { try { return decodeURIComponent(s) } catch { return s } }
+
 function Routes() {
   const path = usePath()
   // The native shell boots at '/', which on a handset should be the member
   // app, not the operator console.
   if (isNative && (path === '/' || path === '/index.html')) return <PhonePicker />
   if (path === '/phone' || path === '/phone/') return <PhonePicker />
-  if (path.startsWith('/phone/')) return <PhoneRoute key_={decodeURIComponent(path.slice('/phone/'.length))} />
+  if (path.startsWith('/phone/')) return <PhoneRoute key_={decoded(path.slice('/phone/'.length))} />
   if (path.startsWith('/stage')) return <StageView />
   if (path.startsWith('/clinic')) return <div className="h-screen"><ClinicScreen /></div>
   if (path.startsWith('/console')) return <App />

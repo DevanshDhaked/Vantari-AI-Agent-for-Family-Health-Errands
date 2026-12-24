@@ -72,7 +72,7 @@ export default function StageView() {
         </div>
         <div className="ml-auto flex items-center gap-2">
           {picks.slice(0, layout === 'three' ? 3 : 2).map((p, i) => (
-            <select key={i} value={p} onChange={(e) => set(i, e.target.value)}
+            <select key={i} value={p} aria-label={`Screen ${i + 1} shows`} onChange={(e) => set(i, e.target.value)}
               className="rounded border border-line bg-white px-2 py-1 text-meta">
               {members.map((m: any) => <option key={m.id} value={m.id}>{m.name}</option>)}
               <option value={CLINIC}>Clinic desk</option>
@@ -84,7 +84,7 @@ export default function StageView() {
       </div>
 
       {layout === 'three' ? (
-        <div className="flex flex-1 items-start justify-center gap-6 overflow-auto p-5">
+        <div className="flex flex-1 items-start [justify-content:safe_center] gap-6 overflow-auto p-5">
           {picks.map((p, i) => <Tile key={i} pick={p} label={nameOf(p)} />)}
         </div>
       ) : (
@@ -92,7 +92,7 @@ export default function StageView() {
           <div className="min-w-0 flex-[6] border-r border-line">
             <ConsoleApp embedded />
           </div>
-          <div className="flex flex-[4] shrink-0 items-start justify-center gap-4 overflow-auto bg-surface p-4">
+          <div className="flex flex-[4] shrink-0 items-start [justify-content:safe_center] gap-4 overflow-auto bg-surface p-4">
             {picks.slice(0, 2).map((p, i) => <Tile key={i} pick={p} scale={0.84} label={nameOf(p)} />)}
           </div>
         </div>

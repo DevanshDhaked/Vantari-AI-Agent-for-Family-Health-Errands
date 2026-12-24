@@ -60,7 +60,7 @@ export const STAGE_NAMES = [
 
 export const RAIL_COLOUR: Record<string, string> = {
   gnani: '#6C3483', pinelabs: '#1E8449', delhivery: '#CB4335',
-  beckn: '#7F8C8D', phone: '#7F8C8D', whatsapp: '#0E6655', sheets: '#2E4053',
+  beckn: '#5B6768', phone: '#5B6768', whatsapp: '#0E6655', sheets: '#2E4053',
 }
 
 export const MODE_LABEL: Record<RunMode, string> = {

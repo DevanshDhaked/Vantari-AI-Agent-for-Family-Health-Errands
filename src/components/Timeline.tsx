@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { TimelineItem } from '../lib/types'
+import { useSession } from '../lib/session'
 import { STAGE_NAMES } from '../lib/types'
 import { Chip, Json, PaneHeader, RunBadge } from './ui'
 import { AgentAvatar, AiTag } from './brand'
@@ -9,6 +10,7 @@ export function Timeline({ items, thinking, present }: { items: TimelineItem[]; 
   const boxRef = useRef<HTMLDivElement>(null)
   const [stuck, setStuck] = useState(true)
   const settling = useRef(false)
+  const scripted = useSession().model.startsWith('stub')
 
   useEffect(() => {
     if (!stuck) return
@@ -23,7 +25,7 @@ export function Timeline({ items, thinking, present }: { items: TimelineItem[]; 
       <PaneHeader
         title="Agent"
         icon={<AgentAvatar size={32} />}
-        right={<span className="flex items-center gap-2"><AiTag label="real model" /><span className="text-meta text-muted">{items.length} steps</span></span>}
+        right={<span className="flex items-center gap-2"><AiTag label={scripted ? 'scripted' : 'real model'} /><span className="text-meta text-muted">{items.length} steps</span></span>}
       />
       <div
         ref={boxRef}
