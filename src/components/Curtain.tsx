@@ -336,7 +336,7 @@ function ResetTake() {
         <div className="mt-2 flex gap-2">
           <button
             disabled={busy}
-            onClick={async () => { setBusy(true); await resetSession('Director reset from the console'); setArmed(false); setBusy(false) }}
+            onClick={async () => { setBusy(true); const r = await resetSession('Director reset from the console').catch(() => null); if (r) setArmed(false); setBusy(false) }}
             className="flex-1 rounded border border-decision bg-decision px-3 py-2 text-body font-semibold text-white disabled:opacity-50"
           >
             {busy ? 'Resetting…' : 'Yes, wipe this take'}

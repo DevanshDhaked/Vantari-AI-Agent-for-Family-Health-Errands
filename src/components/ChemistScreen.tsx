@@ -175,7 +175,7 @@ function IncomingCall({
 
   const sendResponse = async (variant: string, fixture: any) => {
     setSending(true)
-    await sendCurtain(call.id, fixture, `${variant} · chemist screen`)
+    await sendCurtain(call.id, fixture, `${variant} · chemist screen`).catch(() => {})
     setSending(false)
   }
 

@@ -65,6 +65,17 @@ function Suggestions({ memberId, onPick }: {
   )
 }
 
+/** A card somebody still has to answer. A receipt or a summary asks nothing. */
+export const needsAnswer = (m: Message) => {
+  const card = typeof m.card === 'string' ? safeParse(m.card) : m.card
+  return Boolean(card) && !m.answer && !m.timed_out && buttonsFor(card).length > 0
+}
+
+const buttonsFor = (card: any): string[] => {
+  const kind = card.kind || card.type || 'card'
+  return RECORDS.has(kind) ? [] : card.buttons || DEFAULT_BUTTONS[kind] || []
+}
+
 /** Fallback buttons per card type, used when the agent does not name its own. */
 const DEFAULT_BUTTONS: Record<string, string[]> = {
   spend_above_threshold: ['Approve', 'Hold unpaid'],
@@ -141,7 +152,7 @@ export function AgentChat({ memberId, onBack, t = english, onAnswer, onStartCall
   const live: Message[] = s.messages[memberId] || []
   const all = useMemo(() => [...seeded, ...live], [seeded, live])
 
-  const unanswered = all.filter((m) => m.card && !m.answer && !(m as any).timed_out)
+  const unanswered = all.filter(needsAnswer)
   const awaiting = s.awaiting?.from === memberId ? s.awaiting : null
 
   // The last thing it asked aloud, so the recorder shows the question itself
@@ -159,8 +170,10 @@ export function AgentChat({ memberId, onBack, t = english, onAnswer, onStartCall
     const v = text.trim(); if (!v) return
     const sample_id = picked && picked.text === v ? picked.id : undefined
     setText(''); setPicked(null)
-    if (awaiting) sendReply(memberId, v)
-    else sendInput({ kind: 'message', source: `${me?.name || memberId}, message in the app`, from: memberId, text: v, sample_id })
+    // If it did not go through, the words go back in the box rather than vanish.
+    const sent = awaiting ? sendReply(memberId, v)
+      : sendInput({ kind: 'message', source: `${me?.name || memberId}, message in the app`, from: memberId, text: v, sample_id })
+    sent.catch(() => { setText((now) => now || v); setPicked(picked) })
   }
 
   useEffect(() => { box.current?.scrollTo({ top: box.current.scrollHeight, behavior: 'smooth' }) }, [all.length])
@@ -360,7 +373,7 @@ export function DecisionCard({ message, who, onAnswer }: { message: Message; who
   if (!card) return null
   const kind = card.kind || card.type || 'card'
   const record = RECORDS.has(kind)
-  const buttons: string[] = record ? [] : card.buttons || DEFAULT_BUTTONS[kind] || []
+  const buttons = buttonsFor(card)
   const title = card.title || TITLES[kind] || null
   const locked = Boolean(answer) || timedOut
   const yes = answer ? YES.has(answer.toLowerCase()) : false
@@ -456,7 +469,8 @@ export function DecisionCard({ message, who, onAnswer }: { message: Message; who
                 onClick={() => {
                   // The time arrives with the server's card_answered, on the sim clock.
                   setAnswer(b)
-                  sendReply(who, undefined, b, message.id)
+                  // Never leave a card reading "Approved" when the agent did not hear it.
+                  sendReply(who, undefined, b, message.id).catch(() => setAnswer(null))
                   onAnswer?.(b, card)
                 }}
                 className={cn(

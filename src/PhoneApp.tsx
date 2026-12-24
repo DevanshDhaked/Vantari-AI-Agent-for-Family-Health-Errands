@@ -163,7 +163,8 @@ function ReversalCard({ r, me }: { r: any; me: string }) {
 
   const settle = async (action: 'reverse' | 'accept') => {
     setBusy(true)
-    await settleReversal(r.id, me, action, action === 'reverse' ? why || 'Overruled by the responsible person' : undefined)
+    await settleReversal(r.id, me, action, action === 'reverse' ? why || 'Overruled by the responsible person' : undefined).catch(() => {})
+    setBusy(false)
   }
 
   return (

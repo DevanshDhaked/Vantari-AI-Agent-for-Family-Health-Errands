@@ -218,7 +218,7 @@ function OnCall({ call }: { call: PendingCall }) {
 
         <button
           disabled={sent || (speaks && !said.trim())}
-          onClick={() => { setSent(true); sendCurtain(call.id, response, edited ? `${variant} · words typed at the clinic desk` : variant) }}
+          onClick={() => { setSent(true); sendCurtain(call.id, response, edited ? `${variant} · words typed at the clinic desk` : variant).catch(() => setSent(false)) }}
           className="mt-3 w-full rounded-xl bg-[#16A34A] py-3 text-card font-bold text-white disabled:opacity-40"
         >
           {sent ? 'Sent' : speaks && !said.trim() ? 'Type what you say first' : 'Say it back to the agent'}

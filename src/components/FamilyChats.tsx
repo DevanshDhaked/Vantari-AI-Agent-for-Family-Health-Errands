@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSession } from '../lib/session'
 import { forwardToAgent, sendChat } from '../lib/api'
 import type { Message } from '../lib/types'
-import { AgentChat } from './AgentChat'
+import { AgentChat, needsAnswer } from './AgentChat'
 import { AtSign, ChevronLeft, CheckCheck, FileText, Forward, MoreVertical, Pin, SendHorizontal, Sparkles, Users, X } from 'lucide-react'
 import { AgentAvatar, PersonAvatar, toneFor } from './brand'
 import { cn } from '../lib/utils'
@@ -109,7 +109,7 @@ function ChatList({ chats, memberId, nameOf, onOpen }: any) {
   const s = useSession()
   const now = s.clock ? new Date(s.clock) : new Date()
   const agentThread: Message[] = s.messages[memberId] || []
-  const waiting = agentThread.filter((m) => m.card && !m.answer).length
+  const waiting = agentThread.filter(needsAnswer).length
 
   return (
     <div className="scroll h-full overflow-y-auto bg-white">
@@ -165,11 +165,11 @@ function ChatScreen({ chat, memberId, nameOf, onBack }: any) {
   const send = () => {
     const t = draft.trim(); if (!t) return
     setDraft('')
-    sendChat(memberId, chat.id, t, isGroup && askAgent)
+    sendChat(memberId, chat.id, t, isGroup && askAgent).catch(() => setDraft((now) => now || t))
     setAskAgent(false)
   }
 
-  const now = new Date()
+  const now = s.clock ? new Date(s.clock) : new Date()
   let lastDay = ''
 
   return (
@@ -223,7 +223,7 @@ function ChatScreen({ chat, memberId, nameOf, onBack }: any) {
                   <div className="flex items-center justify-end gap-1 px-1 pt-0.5 text-[12px] text-muted">
                     {hhmm(m.at)}{mine && <CheckCheck className="h-4 w-4 text-[#53BDEB]" aria-label="Read" />}
                     {!fromAgent && (
-                      <button onClick={() => setSheet(m)} aria-label="Message options" className="-mr-1 ml-0.5 rounded-full p-0.5 text-muted hover:bg-black/5">
+                      <button onClick={() => setSheet(m)} aria-label="Message options" className="-my-1.5 -mr-2 rounded-full p-1.5 text-muted hover:bg-black/5">
                         <MoreVertical className="h-4 w-4" aria-hidden />
                       </button>
                     )}
@@ -313,6 +313,7 @@ function Viewer({ media, onClose }: { media: any; onClose: () => void }) {
 function ForwardSheet({ message, chat, memberId, nameOf, onClose, onDone }: any) {
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
   const canForward = Boolean(message.media)
 
   return (
@@ -328,20 +329,23 @@ function ForwardSheet({ message, chat, memberId, nameOf, onClose, onDone }: any)
             <div className="mt-2 rounded-lg border border-line p-2 text-meta text-muted">{message.caption}</div>
             <input
               value={note} onChange={(e) => setNote(e.target.value)}
-              placeholder="Add a line for the agent (optional)"
+              placeholder="Add a line for the agent (optional)" aria-label="Add a line for the agent"
               className="mt-2 w-full rounded-lg border border-line px-3 py-2 text-body"
             />
+            {err && <div className="mt-1 text-meta text-decision" role="status">{err}</div>}
             <div className="mt-3 flex gap-2">
               <button onClick={onClose} className="flex-1 rounded-lg border border-line py-2.5 text-body">Cancel</button>
               <button
                 disabled={busy}
                 onClick={async () => {
-                  setBusy(true)
-                  await forwardToAgent({
+                  setBusy(true); setErr('')
+                  const r = await forwardToAgent({
                     from: nameOf(memberId), chat_id: chat.id, chat_name: chat.name,
                     message_id: message.id, caption: message.caption, note: note || null,
                     media: message.media, original_at: message.at,
-                  })
+                  }).catch(() => ({ error: 'Could not reach the server. Try again.' }))
+                  setBusy(false)
+                  if (r?.error) { setErr(r.error); return }
                   onDone(message.id)
                 }}
                 className="flex-1 rounded-lg bg-stage py-2.5 text-body font-semibold text-white disabled:opacity-50"

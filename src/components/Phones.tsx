@@ -91,15 +91,18 @@ function Bubble({ m }: { m: Message }) {
         </div>
         {m.text && <div className="mt-0.5 whitespace-pre-wrap">{m.text}</div>}
         {m.action && <div className="mt-0.5 italic text-muted">pressed {m.action}</div>}
-        {m.card && <Card card={m.card} to={m.to} />}
+        {m.card && <Card m={m} />}
       </div>
     </div>
   )
 }
 
 /** Buttons here are real replies into the agent loop, logged as human checkpoints. */
-function Card({ card, to }: { card: any; to: string }) {
-  const [done, setDone] = useState<string | null>(null)
+function Card({ m }: { m: Message }) {
+  const { card, to } = m
+  const [pressed, setPressed] = useState<string | null>(null)
+  // The server's record wins: the same card can be answered on the handset.
+  const done = m.answer || pressed
   const buttons: string[] =
     card.buttons || (card.kind === 'payment' ? ['Approve', 'Hold'] : card.kind === 'booking' ? ['Yes', 'No'] : [])
 
@@ -112,12 +115,12 @@ function Card({ card, to }: { card: any; to: string }) {
       {card.detail && <div className="text-meta">{card.detail}</div>}
       {done ? (
         <div className="mt-1 text-meta font-semibold text-human">you pressed {done}</div>
-      ) : (
-        <div className="mt-1.5 flex gap-1.5">
+      ) : !m.timed_out && (
+        <div className="mt-1.5 flex flex-wrap gap-1.5">
           {buttons.map((b) => (
             <button
               key={b}
-              onClick={() => { setDone(b); sendReply(to, undefined, b) }}
+              onClick={() => { setPressed(b); sendReply(to, undefined, b, m.id).catch(() => setPressed(null)) }}
               className="rounded border border-human bg-white px-2.5 py-1 text-meta font-semibold text-human hover:bg-human/10"
             >
               {b}

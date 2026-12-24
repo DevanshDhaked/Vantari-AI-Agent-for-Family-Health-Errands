@@ -50,20 +50,26 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     // Only seed what the event log does NOT carry. Anything that arrives as an
     // event (messages, decisions, chats, reversals) is rebuilt by the replay, and
-    // seeding it here as well would show it twice.
-    fetch(api('/api/session')).then((r) => r.json()).then((s) => {
+    // seeding it here as well would show it twice. The wallet is replaced whole,
+    // so this runs after the replay: before it, the ledger rows would double.
+    const seed = () => fetch(api('/api/session')).then((r) => r.json()).then((s) => {
       setView((v) => ({
         ...v, model: s.model, stage: s.stage, clock: s.clock,
         wallet: s.wallet, rails: s.rails, onboarding: s.onboarding,
         familyHistory: s.familyHistory, rpHistory: s.rpHistory, triggerSamples: s.triggerSamples,
-        listening: s.listening ? { open: true, asked: s.listening.asked, turns: s.listening.turns?.length ?? 0, summary: s.listening.summary } : null,
       }))
     }).catch(() => {})
 
+    let replaying = true
     const es = new EventSource(api('/events'))
+    // Every connection replays the whole log, including the browser's own
+    // reconnects, so each one starts from an empty view or everything doubles.
+    es.onopen = () => { replaying = true; setView(cleared) }
     es.onmessage = (e) => {
       const ev: AgentEvent = JSON.parse(e.data)
       setView((v) => reduce(v, ev, () => `i${seq.current++}`))
+      if (ev.type === 'sync') replaying = false
+      if (ev.type === 'sync' || (!replaying && RESEED.has(ev.type))) seed()
     }
     // Keeps a free-tier host awake while a page is open (the stream alone is outbound only).
     const wake = setInterval(() => { fetch(api('/api/ping')).catch(() => {}) }, 5 * 60_000)
@@ -72,6 +78,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   return <Ctx.Provider value={view}>{children}</Ctx.Provider>
 }
+
+/** Events that change the family record the screens read, which only the server holds. */
+const RESEED = new Set(['reset', 'record_update', 'refill_cycle'])
+
+/** What survives the event log being emptied: everything `seed` provides. */
+const cleared = (v: SessionView): SessionView => ({
+  ...EMPTY, model: v.model, rails: v.rails, onboarding: v.onboarding, familyHistory: v.familyHistory,
+  rpHistory: v.rpHistory, triggerSamples: v.triggerSamples, clock: v.clock,
+  wallet: { ...v.wallet, ledger: [] },
+})
 
 export const useSession = () => useContext(Ctx)
 
@@ -92,7 +108,7 @@ function reduce(v: SessionView, ev: AgentEvent, nextId: () => string): SessionVi
     // Everything this view holds came from the event log, and the log is now
     // empty. Keep only what the next fetch would give us back anyway.
     case 'reset':
-      return { ...EMPTY, model: v.model, onboarding: v.onboarding, familyHistory: v.familyHistory, rpHistory: v.rpHistory, triggerSamples: v.triggerSamples, clock: ev.clock }
+      return { ...cleared(v), clock: ev.clock }
     case 'sync': {
       // Sent once, to this client, after the replay. The replayed log can leave
       // `thinking` stuck on when a run ended without a terminal event, so the
@@ -141,7 +157,7 @@ function reduce(v: SessionView, ev: AgentEvent, nextId: () => string): SessionVi
     // Gemini has started writing. Said before it finishes, so the call can show
     // a bar rather than looking hung for the ten-odd seconds it takes.
     case 'summarising':
-      return { ...v, listening: { ...(v.listening ?? { open: true, asked: 0, turns: 0, summary: null }), summarising: true } as any }
+      return { ...v, listening: { ...(v.listening ?? { open: true, asked: 0, turns: 0, summary: null }), summarising: true, failed: undefined } as any }
     case 'summarise_failed':
       return { ...v, listening: { ...(v.listening ?? { open: true, asked: 0, turns: 0, summary: null }), summarising: false, failed: ev.reason } as any }
     case 'summarised':
