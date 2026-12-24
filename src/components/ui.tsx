@@ -19,11 +19,6 @@ export function RunBadge({ mode, rail }: { mode?: RunMode; rail?: Rail }) {
   )
 }
 
-export function RailDot({ rail }: { rail?: Rail }) {
-  if (!rail) return null
-  return <span className="inline-block h-2 w-2 rounded-full align-middle" style={{ background: RAIL_COLOUR[rail] }} />
-}
-
 export function Chip({ children, tone = 'artifact' }: { children: ReactNode; tone?: 'artifact' | 'record' | 'human' | 'decision' | 'input' }) {
   const tones = {
     artifact: 'text-artifact bg-artifact-bg border-artifact/20',
@@ -44,7 +39,7 @@ export function Json({ label, value, open = false }: { label: string; value: any
   return (
     <div className="mt-1">
       <button onClick={() => setShow(!show)} className="text-meta text-muted hover:text-ink">
-        {show ? '▾' : '▸'} {label} <span className="opacity-60">({lines} {lines === 1 ? 'line' : 'lines'})</span>
+        {show ? '▾' : '▸'} {label} <span>({lines} {lines === 1 ? 'line' : 'lines'})</span>
       </button>
       {show && (
         <pre className="scroll mt-1 max-h-64 overflow-auto rounded border border-line bg-artifact-bg p-2 font-mono text-[13px] leading-[18px] text-ink">

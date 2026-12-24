@@ -19,15 +19,6 @@ export const sendVoiceReply = (from: string, transcript: string, audio_ref?: str
 
 /** Where a stored recording is served from, for an <audio> element to play. */
 export const audioUrl = (ref: string) => api(`/api/audio/${ref}`)
-export const advanceClock = (to: string, source: string) => post('/api/clock', { to, source })
-
-export async function uploadAudio(file: File, source: string) {
-  const fd = new FormData()
-  fd.append('audio', file)
-  fd.append('source', source)
-  const r = await fetch(api('/api/input/audio'), { method: 'POST', body: fd })
-  return r.json() as Promise<{ audio_ref: string }>
-}
 
 export interface Transcription {
   audio_ref: string
