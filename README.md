@@ -317,3 +317,6 @@ data/       session.json snapshot, so a crash does not lose a take
   against, so the signing path is untested. The simulator build signs with
   "Sign to Run Locally" and deliberately skips it.
 - The phone **web** app is verified end to end over the LAN.
+
+---
+Team project for The Ken Case Competition 2026; originally built with [Drool3008](https://github.com/Drool3008) at github.com/Drool3008/super-duper-engine.
