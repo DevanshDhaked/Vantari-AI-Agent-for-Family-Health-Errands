@@ -45,8 +45,6 @@ Hard constraints, and they are not negotiable:
 - for_rp is English, and should give him what he needs to decide: what she said,
   what is notable about it, and what the agent wants from him.`
 
-export function summariseOn() { return Boolean(process.env.GEMINI_API_KEY || process.env.OPENCODE_API_KEY) }
-
 
 /** Gemini's uppercase OpenAPI-style schema, in the lowercase JSON Schema Claude wants. */
 function lower(node) {
@@ -198,9 +196,10 @@ export async function summarise({ about, language, turns }) {
     if (via === 'gemini' && !process.env.GEMINI_API_KEY) continue
     if (via === 'opencode' && !process.env.OPENCODE_API_KEY) continue
 
-    const got = via === 'gemini'
-      ? await viaGemini({ prompt, model: process.env.SUMMARY_MODEL || 'gemini-3.8-flash' })
-      : await viaZen({ prompt, model: process.env.SUMMARY_MODEL_ZEN || 'minimax-m3' })
+    const got = await (via === 'gemini'
+      ? viaGemini({ prompt, model: process.env.SUMMARY_MODEL || 'gemini-3.8-flash' })
+      : viaZen({ prompt, model: process.env.SUMMARY_MODEL_ZEN || 'minimax-m3' })
+    ).catch((err) => ({ ok: false, reason: err.message })) // a network fault is a reason to try the other one
 
     if (!got.ok) { tried.push(`${via}: ${got.reason}`); continue }
 

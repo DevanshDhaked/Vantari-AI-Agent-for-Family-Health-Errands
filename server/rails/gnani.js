@@ -82,11 +82,17 @@ export async function tts({ text, languageCode, voice }) {
   }
 
   const started = Date.now()
-  const res = await fetch(TTS_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-API-Key-ID': process.env.GNANI_API_KEY },
-    body: JSON.stringify(body),
-  })
+  let res
+  try {
+    res = await fetch(TTS_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-API-Key-ID': process.env.GNANI_API_KEY },
+      body: JSON.stringify(body),
+    })
+  } catch (err) {
+    // Callers go on without the voice; a throw here took the server down.
+    return { ok: false, reason: `Gnani could not be reached: ${err.message}` }
+  }
 
   const request = { url: TTS_URL, voice: body.voice, model: body.model, language: languageCode, characters: String(text || '').length }
 

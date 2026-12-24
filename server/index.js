@@ -11,6 +11,7 @@ import { openListening, recordAnswer, listeningState, resetListening } from './l
 import { assessments, openReversals, exerciseReversal, acceptReversal, expireReversals } from './assessment.js'
 import { providerLog, fulfilments, dispatches, refillCycles } from './acting.js'
 import { readFileSync, existsSync } from 'node:fs'
+import { join, normalize } from 'node:path'
 import { TOOLS } from './tools.js'
 import { gnaniOn } from './rails/gnani.js'
 import * as gnani from './rails/gnani.js'
@@ -279,15 +280,19 @@ app.post('/api/transcribe', upload.single('audio'), async (req, res) => {
 app.post('/api/forward', async (req, res) => {
   const { from, chat_id, chat_name, message_id, caption, note, media, original_at } = req.body || {}
   if (!from || !media) return res.status(400).json({ error: 'from and media are required' })
+  const originalDate = new Date(original_at)
+  if (Number.isNaN(originalDate.getTime())) return res.status(400).json({ error: 'original_at must be a date' })
 
   const type = media.type === 'pdf' ? 'PDF' : 'photo'
-  const source = `Forwarded by ${from} from ${chat_name || chat_id} · ${type} · original date ${new Date(original_at).toISOString().slice(0, 10)}`
+  const source = `Forwarded by ${from} from ${chat_name || chat_id} · ${type} · original date ${originalDate.toISOString().slice(0, 10)}`
 
   // For a PDF we forward the page-1 image, since that is what the model can read.
   const imgPath = media.type === 'pdf' ? media.thumb : media.src
   const images = []
   try {
-    const buf = readFileSync('public' + imgPath)
+    // Normalised from the root, so ../ cannot climb out of public/ and hand the
+    // model a file nobody forwarded.
+    const buf = readFileSync(join('public', normalize('/' + imgPath)))
     images.push({ mime: 'image/png', data: buf.toString('base64'), name: media.name })
   } catch (err) {
     emit('error', { error: `could not read forwarded file ${imgPath}: ${err.message}` })
@@ -353,6 +358,7 @@ app.post('/api/curtain/:id', (req, res) => {
 /** A person pressed a button or typed in their phone frame. A human checkpoint. */
 app.post('/api/reply', (req, res) => {
   const { from, text, action, message_id, audio_ref, request_id, transcribed_by } = req.body || {}
+  if (!from) return res.status(400).json({ ok: false, error: 'from is required' })
 
   // Lock the card that was answered, so it survives a reload and the console
   // shows the same thing the phone does.
@@ -360,6 +366,9 @@ app.post('/api/reply', (req, res) => {
     for (const list of Object.values(session.messages)) {
       const card = list.find((m) => m.id === message_id)
       if (card) {
+        // The first answer stands: a second handset must not flip an approval
+        // the agent may already be acting on.
+        if (card.answer) return res.status(409).json({ ok: false, error: `already answered: ${card.answer}` })
         card.answer = action || text
         card.answered_at = session.clock.toISOString()
         emit('card_answered', { message_id, answer: card.answer })
@@ -493,6 +502,7 @@ app.post('/api/no-answer', (req, res) => {
 app.post('/api/clock', async (req, res) => {
   const { to, source } = req.body || {}
   if (!to || !source) return res.status(400).json({ error: 'to and source are required; say which of the agent\'s own dates this is' })
+  if (Number.isNaN(new Date(to).getTime())) return res.status(400).json({ error: 'to must be a date' })
   advanceClock(to, source)
   expireByClock()
   expireReversals()
