@@ -50,7 +50,7 @@ function toMessages(history) {
   return messages
 }
 
-export async function run({ systemPrompt, history, tools, model, apiKey, baseUrl, headers, label }) {
+export async function run({ systemPrompt, history, tools, model, apiKey, baseUrl, headers, label, extra }) {
   const res = await fetch(baseUrl || URL, {
     method: 'POST',
     headers: {
@@ -66,6 +66,7 @@ export async function run({ systemPrompt, history, tools, model, apiKey, baseUrl
       system: systemPrompt,
       messages: toMessages(history),
       tools: tools.map((t) => ({ name: t.name, description: t.description, input_schema: lower(t.parameters) })),
+      ...(extra || {}),
     }),
   })
   const json = await res.json()
@@ -74,5 +75,8 @@ export async function run({ systemPrompt, history, tools, model, apiKey, baseUrl
   const content = json.content || []
   const text = content.filter((c) => c.type === 'text').map((c) => c.text).join('')
   const toolCalls = content.filter((c) => c.type === 'tool_use').map((c) => ({ id: c.id, name: c.name, args: c.input || {} }))
+  // Cut off before it acted. Returned as is, the loop would read "no tool calls"
+  // as "nothing to do" and go quiet, on an emergency as readily as a refill.
+  if (json.stop_reason === 'max_tokens' && !toolCalls.length) throw new Error(`${label || 'Anthropic'}: the model ran out of room before it acted. Send it again.`)
   return { text, toolCalls, raw: json }
 }

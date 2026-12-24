@@ -775,6 +775,16 @@ const statuses = resOf(oat, 'pinelabs_reserve_status')
 assert.equal(statuses.length, 1, 'the call came back instead of parking')
 assert.equal(pendingList().length, 0, 'and nothing was left on the curtain')
 assert.ok(session.events.slice(oat).some((e) => e.type === 'curtain_resolved' && e.via === 'curtain_auto'), 'the console still saw the call and its answer')
+// Who picks up has to match who was rung.
+const ring = (to, phone) => ({ name: 'place_call', args: { to, phone, purpose: 'p', say: 's' } })
+const { clinics: [aClinic], chemists: [aChemist] } = session.onboarding.providers
+stub.reset([
+  { text: '', toolCalls: [orderLog('R4', 'ring round'), ring('patient', session.onboarding.family.members[0].phone), ring('108', '108'), ring('clinic', aClinic.phone.replaceAll('-', ' ')), ring('chemist', aChemist.phone)] },
+  { text: 'done', toolCalls: [] },
+])
+oat = session.events.length
+await feed({ kind: 'test', source: 'selfcheck auto calls' })
+assert.deepEqual(resOf(oat, 'place_call').map((r) => r.who || r.outcome), ['NO_ANSWER', '108 operator', 'clinic receptionist', 'chemist'])
 if (autoWas === undefined) delete process.env.CURTAIN_AUTO
 else process.env.CURTAIN_AUTO = autoWas
 console.log('ok  CURTAIN_AUTO answered the rail call from its fixture and left nothing pending')
@@ -808,8 +818,8 @@ assert.equal(session.messages.patient.length, 0, 'the abandoned step sent nothin
 assert.equal(session.history.length, 0, 'and left nothing in its history')
 console.log('ok  a reset mid-call left nothing of the old take behind')
 
-// OpenRouter: only ever the free model, whatever MODEL_NAME says, and an image
-// it cannot read is declared rather than dropped. fetch is faked: no key, no call.
+// OpenRouter: only ever the free model, whatever MODEL_NAME says, and a forwarded
+// image reaches it. fetch is faked: no key, no call.
 const openrouter = await import('./providers/openrouter.js')
 const realFetch = globalThis.fetch
 const sent = []
@@ -823,14 +833,16 @@ globalThis.fetch = async (url, init) => {
     : new Response(JSON.stringify({ content: [{ type: 'tool_use', id: 't1', name: 'log_decision', input: { a: 1 } }] }))
 }
 const orOut = await openrouter.run({ systemPrompt: 's', tools: [], model: 'some/paid-model', apiKey: 'fake', history: [{ role: 'user', text: 'see this', images: [{ mime: 'image/png', data: 'AAAA' }] }] })
+globalThis.fetch = async () => new Response('{"stop_reason":"max_tokens","content":[{"type":"thinking","thinking":"..."}]}')
+await assert.rejects(openrouter.run({ systemPrompt: 's', tools: [], history: [] }), /ran out of room/)
 globalThis.fetch = async () => new Response('{"error":{"message":"Function not found"}}', { status: 404 })
-await assert.rejects(openrouter.run({ systemPrompt: 's', tools: [], history: [] }), /offline at its provider/)
+await assert.rejects(openrouter.run({ systemPrompt: 's', tools: [], history: [] }), /did not take this request at its provider/)
 globalThis.fetch = realFetch
 assert.equal(sent.length, 2, 'a busy reply is retried once')
-assert.ok(sent.every((s) => s.body.model === 'nvidia/nemotron-3-ultra-550b-a55b:free' && s.url === openrouter.MESSAGES && s.auth === 'Bearer fake'))
-assert.ok(!JSON.stringify(sent[1].body).includes('AAAA') && JSON.stringify(sent[1].body).includes('could not be shown'))
+assert.ok(sent.every((s) => s.body.model === 'nvidia/nemotron-3.5-super-vl:free' && s.url === openrouter.MESSAGES && s.auth === 'Bearer fake'))
+assert.equal(sent[1].body.messages[0].content[0].source.data, 'AAAA')
 assert.deepEqual(orOut.toolCalls, [{ id: 't1', name: 'log_decision', args: { a: 1 } }])
-console.log('ok  OpenRouter is held to the free model, retries once, and says when an image was left out')
+console.log('ok  OpenRouter is held to the free model, retries once, and is shown forwarded images')
 
 console.log('\nall checks passed')
 process.exit(0)

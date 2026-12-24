@@ -67,7 +67,7 @@ function lower(node) {
  * The URLs, headers and the fixed free model live in providers/opencode.js and
  * providers/openrouter.js.
  */
-async function viaMessages({ prompt, model, url, headers, label }) {
+async function viaMessages({ prompt, model, url, headers, label, extra }) {
   const started = Date.now()
   const res = await fetch(url, {
     method: 'POST',
@@ -84,6 +84,7 @@ async function viaMessages({ prompt, model, url, headers, label }) {
       messages: [{ role: 'user', content: prompt }],
       tools: [{ name: 'write_up', description: 'Record the write-up of this account.', input_schema: lower(SCHEMA) }],
       tool_choice: { type: 'tool', name: 'write_up' },
+      ...(extra || {}),
     }),
   })
   const json = await res.json()
@@ -149,12 +150,18 @@ async function viaGemini({ prompt, model }) {
  * the RP card joins problems with " · " and next_steps with " Then ".
  * Gemini honours the ARRAY schema item by item. minimax-m3 returns the right
  * shape with the wrong contents: one element holding every line with newlines
- * inside it, which joins into a blob with no separators. Split it back out, so
+ * inside it, which joins into a blob with no separators. Nemotron wraps each
+ * line in a JSON list of its own. Undo both, so
  * a provider's habits do not reach the card. Also tolerates a bare string.
  */
 function lines(value) {
   const raw = Array.isArray(value) ? value : value ? [value] : []
+  const unwrap = (item) => {
+    if (Array.isArray(item)) return item
+    try { const list = JSON.parse(item); return Array.isArray(list) ? list : item } catch { return item }
+  }
   return raw
+    .flatMap(unwrap)
     .flatMap((item) => String(item).split('\n'))
     .map((line) => line.replace(/^\s*(?:[-*\u2022]|\d+[.)])\s*/, '').trim())
     .filter(Boolean)
@@ -202,7 +209,7 @@ export async function summarise({ about, language, turns }) {
     const got = await (via === 'gemini'
       ? viaGemini({ prompt, model: process.env.SUMMARY_MODEL || 'gemini-3.8-flash' })
       : via === 'openrouter'
-        ? viaMessages({ prompt, model: openrouter.MODEL, url: openrouter.MESSAGES, headers: openrouter.headers(), label: 'OpenRouter' })
+        ? viaMessages({ prompt, model: openrouter.MODEL, url: openrouter.MESSAGES, headers: openrouter.headers(), label: 'OpenRouter', extra: openrouter.EXTRA })
         : viaMessages({ prompt, model: process.env.SUMMARY_MODEL_ZEN || 'minimax-m3', url: opencode.baseUrl(), headers: { 'x-api-key': process.env.OPENCODE_API_KEY, ...opencode.headers() }, label: 'OpenCode Go' })
     ).catch((err) => ({ ok: false, reason: err.message })) // a network fault is a reason to try the other one
 

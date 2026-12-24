@@ -587,7 +587,6 @@ async function executeTool(name, args) {
  * order so a new fixture still answers rather than hanging.
  */
 const AUTO_VARIANT = {
-  place_call: 'clinic_slot_offered',
   pinelabs_dispensing_receipt: 'success_full_fill',
   // Neither of these has a plain "success". Left to fall through to the first
   // key they would still answer, but the wrong way round for this family:
@@ -608,6 +607,22 @@ function autoVariant(name, variants) {
 }
 
 /**
+ * Who picks up depends on who was rung: one fixed answer had the clinic's
+ * receptionist answering the patient's own phone. Nobody is on the curtain to
+ * speak for the family, so a call to them rings out rather than being invented.
+ */
+function autoCall({ to, phone } = {}, variants) {
+  const { chemists = [], clinics = [], labs = [] } = session.onboarding?.providers || {}
+  const digits = (s) => String(s || '').replace(/\D/g, '')
+  const has = (list) => list.some((p) => digits(p.phone) === digits(phone))
+  const key = String(phone || to) === '108' ? 'ambulance_dispatched'
+    : has(chemists) ? 'chemist_in_stock'
+      : has([...clinics, ...labs]) ? 'clinic_slot_offered'
+        : 'no_answer'
+  return { key, body: variants[key] }
+}
+
+/**
  * CURTAIN_AUTO answers the rail calls from their own fixtures instead of
  * parking them for a teammate.
  *
@@ -624,7 +639,7 @@ function autoVariant(name, variants) {
 const curtainAuto = () => /^(1|true|yes|on)$/i.test(process.env.CURTAIN_AUTO || '')
 
 function autoRespond(call, variants) {
-  const { key, body } = autoVariant(call.tool, variants)
+  const { key, body } = call.tool === 'place_call' ? autoCall(call.request, variants) : autoVariant(call.tool, variants)
   if (!body) {
     return { ok: false, error: `CURTAIN_AUTO is on but fixtures/${call.rail}/${call.tool}.json has no variant to answer with.` }
   }
@@ -753,7 +768,7 @@ async function loop() {
         sawDecision = true
       } else if (!sawDecision) {
         emit('tool_rejected', { id: call.id, name: call.name, reason: 'R19' })
-        results.push({ id: call.id, name: call.name, result: { ok: false, error: 'R19: call log_decision for this choice first, in this same step, then make this call again.' } })
+        results.push({ id: call.id, name: call.name, result: { ok: false, error: `R19: ${call.name} was not run. A log_decision in an earlier reply does not count. Send both tool calls together in one reply: log_decision first, then ${call.name}.` } })
         continue
       }
 
