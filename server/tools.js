@@ -513,7 +513,4 @@ export const TOOLS = [
 
 export const TOOL_BY_NAME = Object.fromEntries(TOOLS.map((t) => [t.name, t]))
 
-/** Tools whose result must never be invented by the backend. */
-export const CURTAIN_MODES = new Set(['CURTAIN_RUN', 'CURTAIN_DOCS', 'CURTAIN_PERSON', 'IMAGINED'])
-
 export const IMAGINED_TOOLS = TOOLS.filter((t) => t.mode === 'IMAGINED').map((t) => t.name)

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { session, emit, audioStore } from './state.js'
-import { TOOLS, TOOL_BY_NAME, CURTAIN_MODES, RULE_IDS } from './tools.js'
+import { TOOLS, TOOL_BY_NAME, RULE_IDS } from './tools.js'
 import { enqueue } from './curtain.js'
 import { awaitReply } from './humans.js'
 import { nextContact, startChain, responsiblePerson } from './contacts.js'
@@ -96,6 +96,7 @@ function postMessage(to, text, language, card = null, extra = null) {
 const READ_AS_YES = /^(go ahead|yes|approve[ds]?|ok(ay)?|pay|confirm)\b/i
 
 async function runLive(name, args) {
+  const myEpoch = epoch
   switch (name) {
     case 'log_decision': {
       const row = { ...args, when: session.clock.toISOString(), logged_at: new Date().toISOString() }
@@ -144,6 +145,7 @@ async function runLive(name, args) {
       if (!spoken.ok) {
         return { ok: false, error: spoken.reason || `Gnani could not speak that (${spoken.status}). Ask in writing instead.`, response: spoken.response ?? null }
       }
+      if (epoch !== myEpoch) return { ok: false, error: 'session reset' }
       // Parked where the uploads live, and handed out by GET /api/audio/:ref so
       // the handset can play it.
       const audio_ref = randomUUID()
@@ -169,7 +171,7 @@ async function runLive(name, args) {
         return { ok: false, error: 'Nothing has been recorded to summarise. There is no account open.' }
       }
       const who = (session.onboarding?.family?.members || []).find((m) => m.id === l.about)
-      const rp = responsiblePerson()
+      const rpId = responsiblePerson() || 'rp'
 
       // Said before it is done, so the handset can show that something is being
       // written rather than looking hung: Gemini takes ten to fifteen seconds on
@@ -177,6 +179,7 @@ async function runLive(name, args) {
       emit('summarising', { about: l.about, turns: l.turns.length })
 
       const out = await summarise({ about: who?.name || l.about, language: l.language, turns: l.turns })
+      if (epoch !== myEpoch) return { ok: false, error: 'session reset' }
       if (!out.ok) {
         // Said out loud, because a handset showing a progress bar has no other
         // way to learn the write-up is never coming and would wait for ever.
@@ -198,13 +201,14 @@ async function runLive(name, args) {
       // conversation. If Gnani cannot speak it the words still arrive.
       let summary_audio = null
       const voiced = await gnani.tts({ text: out.for_patient, languageCode: l.language })
+      if (epoch !== myEpoch) return { ok: false, error: 'session reset' }
       if (voiced.ok) {
         summary_audio = randomUUID()
         audioStore.set(summary_audio, { buffer: voiced.audio, filename: 'summary.wav', mimetype: 'audio/wav' })
         emit('spoken', { to: l.about, audio_ref: summary_audio, language: l.language, ms: voiced.ms, bytes: voiced.bytes, voice: voiced.request?.voice, kind: 'summary' })
       }
       send(l.about, out.for_patient, l.language, null, { kind: 'spoken_summary', audio_ref: summary_audio })
-      send(rp?.id || 'rp', out.for_rp, 'en-IN', {
+      send(rpId, out.for_rp, 'en-IN', {
         kind: 'incident_summary',
         title: `${who?.name || l.about} described this herself`,
         detail: out.problems?.join(' · ') || '',
@@ -216,7 +220,7 @@ async function runLive(name, args) {
       return {
         ok: true, model: out.model, ms: out.ms, turns: out.turns,
         problems: out.problems, next_steps: out.next_steps,
-        sent_to: [l.about, rp?.id || 'rp'],
+        sent_to: [l.about, rpId],
       }
     }
     case 'quote_care': {
@@ -509,8 +513,11 @@ async function runLive(name, args) {
       return { ok: true, target: args.target, id: args.id, applied: changes }
     }
     case 'wallet_ledger_append': {
-      session.wallet.spent += args.amount_inr
-      const row = { ...args, at: session.clock.toISOString(), balance_inr: session.wallet.limit - session.wallet.spent }
+      // A model may send "120". Added as text that turns the balance into "0120".
+      const amount_inr = Number(args.amount_inr)
+      if (!Number.isFinite(amount_inr)) return { ok: false, error: 'amount_inr must be a number of rupees.' }
+      session.wallet.spent += amount_inr
+      const row = { ...args, amount_inr, at: session.clock.toISOString(), balance_inr: session.wallet.limit - session.wallet.spent }
       session.wallet.ledger.push(row)
       emit('wallet', { wallet: { limit: session.wallet.limit, spent: session.wallet.spent, left: row.balance_inr }, row })
       const sheet = await sheets.appendRow('wallet_ledger', row)
@@ -631,9 +638,14 @@ let running = false
 // rather than writing into the session that replaced it.
 let epoch = 0
 
+// Inputs waiting for the loop to reach its next step. They cannot go straight
+// into the history: one landing while a tool call is held would sit between the
+// call and its result, which real providers refuse with a 400.
+let inbox = []
+
 export function isRunning() { return running }
 
-export function abortRun() { epoch++; running = false }
+export function abortRun() { epoch++; running = false; inbox = [] }
 
 const usingStub = () => (process.env.MODEL_PROVIDER || 'gemini').toLowerCase() === 'stub'
 
@@ -677,19 +689,22 @@ export async function feed(input, images = []) {
   // `input` is a real external event. It carries its own source label and the
   // backend adds nothing else to it. `images` are files a member chose to
   // forward; the agent sees nothing it was not given (R2).
-  session.history.push({
+  inbox.push({
     role: 'user',
     text: `Simulated clock: ${session.clock.toISOString()}\n\n${JSON.stringify(input, null, 2)}`,
     images,
   })
   if (running) return
   running = true
-  try { await loop() } finally { running = false }
+  const myEpoch = epoch
+  // A run abandoned by a reset must not mark the run that replaced it as over.
+  try { await loop() } finally { if (epoch === myEpoch) running = false }
 }
 
 async function loop() {
   const myEpoch = epoch
   const { run, model, apiKey } = provider()
+  session.history.push(...inbox.splice(0))
   if (!apiKey) { emit('error', { error: 'No API key for the selected MODEL_PROVIDER. Set it in .env.' }); return }
 
   for (let step = 0; step < MAX_STEPS; step++) {
@@ -697,11 +712,12 @@ async function loop() {
     emit('thinking', { step })
     await thinkPause()
     if (epoch !== myEpoch) return
+    session.history.push(...inbox.splice(0))
     let out
     try {
       out = await run({ systemPrompt: systemPrompt(), history: session.history, tools: TOOLS, model, apiKey })
     } catch (err) {
-      emit('error', { error: err.message })
+      if (epoch === myEpoch) emit('error', { error: err.message })
       return
     }
 
@@ -712,6 +728,8 @@ async function loop() {
     emit('model_step', { step, text: out.text, tool_calls: out.toolCalls.map(({ id, name, args }) => ({ id, name, args })) })
     session.history.push({ role: 'model', text: out.text, toolCalls: out.toolCalls })
 
+    // Something arrived while the model was deciding it was finished: look at it.
+    if (!out.toolCalls.length && inbox.length) continue
     if (!out.toolCalls.length) { emit('idle', { reason: 'model returned no tool calls' }); return }
 
     // R19, enforced here rather than hoped for: within one step, nothing runs
@@ -739,6 +757,7 @@ async function loop() {
       let result
       try { result = await executeTool(call.name, call.args || {}) }
       catch (err) { result = { ok: false, error: err.message } }
+      if (epoch !== myEpoch) return // reset while this call was out: the session is no longer ours
       emit('tool_result', { id: call.id, name: call.name, result })
       results.push({ id: call.id, name: call.name, result })
     }
@@ -747,5 +766,3 @@ async function loop() {
   }
   emit('error', { error: `stopped after ${MAX_STEPS} steps without settling` })
 }
-
-export const curtainModes = CURTAIN_MODES

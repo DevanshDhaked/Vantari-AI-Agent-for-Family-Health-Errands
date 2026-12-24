@@ -32,8 +32,8 @@ stub.reset([
 ])
 
 const { session } = await import('./state.js')
-const { pendingList, respond } = await import('./curtain.js')
-const { feed } = await import('./agent.js')
+const { pendingList, respond, resetPending } = await import('./curtain.js')
+const { feed, abortRun } = await import('./agent.js')
 
 const run = feed({ kind: 'test', source: 'selfcheck' })
 
@@ -779,6 +779,34 @@ if (autoWas === undefined) delete process.env.CURTAIN_AUTO
 else process.env.CURTAIN_AUTO = autoWas
 console.log('ok  CURTAIN_AUTO answered the rail call from its fixture and left nothing pending')
 
+// An input that lands while a call is held waits for that call's result: a real
+// provider refuses a history with anything between a call and its answer.
+const heldStep = { text: '', toolCalls: [
+  orderLog('R2', 'check the pincode'),
+  { name: 'delhivery_pincode', args: { pincode: '506002' } },
+  { name: 'send_message', args: { to: 'patient', text: 'from the old take', language: 'en-IN' } },
+] }
+const held = async () => { while (!pendingList().length) await new Promise((r) => setTimeout(r, 5)) }
+resetSession('selfcheck held input')
+stub.reset([heldStep, { text: 'done', toolCalls: [] }])
+let heldRun = feed({ kind: 'test', source: 'selfcheck first' })
+await held()
+await feed({ kind: 'test', source: 'selfcheck second' })
+respond(pendingList()[0].id, { ok: true })
+await heldRun
+assert.deepEqual(session.history.map((h) => h.role), ['user', 'model', 'tool', 'user', 'model'], 'the second input came after the result')
+console.log('ok  an input that arrived mid-call waited for the result, and was still read')
+
+// A reset while a call is held: the rest of that step belongs to the old take.
+resetSession('selfcheck reset mid-call')
+stub.reset([heldStep])
+heldRun = feed({ kind: 'test', source: 'selfcheck abandoned' })
+await held()
+abortRun(); resetPending(); resetSession('selfcheck wiped')
+await heldRun
+assert.equal(session.messages.patient.length, 0, 'the abandoned step sent nothing into the new session')
+assert.equal(session.history.length, 0, 'and left nothing in its history')
+console.log('ok  a reset mid-call left nothing of the old take behind')
 
 console.log('\nall checks passed')
 process.exit(0)

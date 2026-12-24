@@ -58,10 +58,6 @@ export function recordAnswer({ transcript, audio_ref, request_id }) {
   return l
 }
 
-/** True while a session is open and fewer than three questions have been asked. */
-export const listeningOpen = () => Boolean(session.listening)
-export const questionsAsked = () => session.listening?.asked ?? 0
-
 export function listeningState() {
   const l = session.listening
   if (!l) return null
